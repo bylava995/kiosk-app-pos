@@ -1,0 +1,97 @@
+{
+  "name": "mosque-kiosk",
+  "version": "1.0.0",
+  "description": "Mosque Kiosk - Donations & Membership Payments",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build": "electron-builder",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux",
+    "postinstall": "electron-rebuild -f -w better-sqlite3"
+  },
+  "keywords": [
+    "kiosk",
+    "electron",
+    "payment",
+    "mosque",
+    "donation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.9.1",
+    "electron-rebuild": "^3.2.9"
+  },
+  "dependencies": {
+    "@serialport/parser-readline": "^12.0.0",
+    "axios": "^1.6.2",
+    "better-sqlite3": "^11.10.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "node-thermal-printer": "^4.4.0",
+    "serialport": "^12.0.0",
+    "smart-buffer": "^4.2.0",
+    "socks": "^2.8.7"
+  },
+  "build": {
+    "appId": "com.mosque.kiosk",
+    "productName": "Mosque Kiosk",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "beforeBuild": null,
+    "npmRebuild": false,
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "renderer/**/*",
+      "src/**/*",
+      "node_modules/**/*",
+      "!node_modules/**/*.{md,ts,map}",
+      "!node_modules/.cache"
+    ],
+    "extraFiles": [
+      {
+        "from": "data",
+        "to": "data",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "sign": null,
+      "signDlls": false,
+      "signingHashAlgorithms": null
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mosque Kiosk"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    }
+  }
+}

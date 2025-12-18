@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mosque Kiosk - Donations & Payments</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Language Selector -->
+    <div id="language-selector" class="screen active">
+        <div class="container">
+            <h1 class="title">اختر اللغة / Select Language</h1>
+            <div class="button-group">
+                <button class="btn btn-large btn-primary" onclick="selectLanguage('ar')">
+                    العربية
+                </button>
+                <button class="btn btn-large btn-primary" onclick="selectLanguage('en')">
+                    English
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Purpose Selection Screen -->
+    <div id="purpose-screen" class="screen">
+        <div class="container">
+            <h1 class="title" data-i18n="select-purpose">Select Purpose</h1>
+            <div class="button-group purpose-buttons">
+                <button class="btn btn-large btn-purpose" onclick="selectPurpose('sadaqah')" data-i18n="sadaqah">
+                    <span class="icon">💝</span>
+                    <span>Sadaqah</span>
+                </button>
+                <button class="btn btn-large btn-purpose" onclick="selectPurpose('zakat')" data-i18n="zakat">
+                    <span class="icon">🕌</span>
+                    <span>Zakat</span>
+                </button>
+                <button class="btn btn-large btn-purpose" onclick="selectPurpose('donation')" data-i18n="general-donation">
+                    <span class="icon">🤲</span>
+                    <span>General Donation</span>
+                </button>
+                <button class="btn btn-large btn-purpose" onclick="selectPurpose('membership')" data-i18n="membership">
+                    <span class="icon">📋</span>
+                    <span>Membership Fee</span>
+                </button>
+            </div>
+            <button class="btn btn-secondary" onclick="goToLanguageSelector()" data-i18n="back">Back</button>
+        </div>
+    </div>
+
+    <!-- Amount Selection Screen -->
+    <div id="amount-screen" class="screen">
+        <div class="container">
+            <h1 class="title" data-i18n="select-amount">Select Amount</h1>
+            <div class="purpose-display">
+                <span id="selected-purpose-display" class="purpose-badge"></span>
+            </div>
+            
+            <div class="preset-amounts">
+                <button class="btn btn-amount" onclick="selectAmount(10)">$10</button>
+                <button class="btn btn-amount" onclick="selectAmount(25)">$25</button>
+                <button class="btn btn-amount" onclick="selectAmount(50)">$50</button>
+                <button class="btn btn-amount" onclick="selectAmount(100)">$100</button>
+                <button class="btn btn-amount" onclick="selectAmount(200)">$200</button>
+                <button class="btn btn-amount" onclick="selectAmount(500)">$500</button>
+            </div>
+
+            <div class="custom-amount-section">
+                <label for="custom-amount" data-i18n="custom-amount">Custom Amount</label>
+                <div class="input-group">
+                    <span class="currency">$</span>
+                    <input type="number" id="custom-amount" class="input-large" placeholder="0.00" min="1" step="0.01">
+                </div>
+                <button class="btn btn-primary" onclick="useCustomAmount()" data-i18n="use-amount">Use This Amount</button>
+            </div>
+
+            <div class="selected-amount-display">
+                <span data-i18n="selected-amount">Selected Amount:</span>
+                <span id="selected-amount" class="amount-value">$0.00</span>
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-large btn-primary" onclick="proceedToPayment()" id="proceed-btn" disabled data-i18n="proceed">Proceed to Payment</button>
+                <button class="btn btn-secondary" onclick="goToPurpose()" data-i18n="back">Back</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Method Selection Screen -->
+    <div id="payment-method-screen" class="screen">
+        <div class="container">
+            <h1 class="title" data-i18n="select-payment-method">Select Payment Method</h1>
+            <div class="transaction-summary">
+                <div class="summary-item">
+                    <span data-i18n="purpose">Purpose:</span>
+                    <span id="summary-purpose"></span>
+                </div>
+                <div class="summary-item">
+                    <span data-i18n="amount">Amount:</span>
+                    <span id="summary-amount" class="amount-value"></span>
+                </div>
+            </div>
+
+            <div class="payment-methods">
+                <button class="btn btn-large btn-payment" onclick="selectPaymentMethod('cashmatic')">
+                    <span class="icon">💵</span>
+                    <span data-i18n="cash-payment">Cash Payment</span>
+                    <small data-i18n="cashmatic">Cashmatic</small>
+                </button>
+                <button class="btn btn-large btn-payment" onclick="selectPaymentMethod('payworld')">
+                    <span class="icon">💳</span>
+                    <span data-i18n="card-payment">Card Payment</span>
+                    <small data-i18n="payworld">Payworld</small>
+                </button>
+            </div>
+
+            <button class="btn btn-secondary" onclick="goToAmount()" data-i18n="back">Back</button>
+        </div>
+    </div>
+
+    <!-- Payment Processing Screen -->
+    <div id="processing-screen" class="screen">
+        <div class="container">
+            <div class="processing-animation">
+                <div class="spinner"></div>
+                <h2 data-i18n="processing-payment">Processing Payment...</h2>
+                <p id="processing-message" data-i18n="please-wait">Please wait while we process your payment</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phone Number Screen (Optional) -->
+    <div id="phone-screen" class="screen">
+        <div class="container">
+            <h1 class="title" data-i18n="receive-receipt">Receive Receipt via SMS/WhatsApp</h1>
+            <p class="subtitle" data-i18n="phone-optional">(Optional) Enter your phone number to receive a receipt</p>
+            
+            <div class="input-group">
+                <input type="tel" id="phone-number" class="input-large" placeholder="+1234567890" maxlength="20">
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-large btn-primary" onclick="skipPhoneNumber()" data-i18n="skip">Skip</button>
+                <button class="btn btn-large btn-primary" onclick="confirmPhoneNumber()" data-i18n="confirm">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Screen -->
+    <div id="success-screen" class="screen">
+        <div class="container">
+            <div class="success-animation">
+                <div class="success-icon">✓</div>
+                <h1 class="title" data-i18n="payment-successful">Payment Successful!</h1>
+                <div class="transaction-details">
+                    <div class="detail-item">
+                        <span data-i18n="reference">Reference:</span>
+                        <span id="success-reference"></span>
+                    </div>
+                    <div class="detail-item">
+                        <span data-i18n="amount">Amount:</span>
+                        <span id="success-amount" class="amount-value"></span>
+                    </div>
+                    <div class="detail-item">
+                        <span data-i18n="date">Date:</span>
+                        <span id="success-date"></span>
+                    </div>
+                </div>
+                <p class="success-message" data-i18n="receipt-printing">Your receipt is being printed...</p>
+                <button class="btn btn-large btn-primary" onclick="startOver()" data-i18n="new-transaction">New Transaction</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Screen -->
+    <div id="error-screen" class="screen">
+        <div class="container">
+            <div class="error-animation">
+                <div class="error-icon">✗</div>
+                <h1 class="title" data-i18n="payment-failed">Payment Failed</h1>
+                <p id="error-message" class="error-message"></p>
+                <div class="button-group">
+                    <button class="btn btn-large btn-primary" onclick="retryPayment()" data-i18n="retry">Retry</button>
+                    <button class="btn btn-secondary" onclick="startOver()" data-i18n="start-over">Start Over</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
+
