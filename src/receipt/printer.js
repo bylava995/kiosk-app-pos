@@ -133,9 +133,68 @@ async function printTestReceipt() {
     return await printReceipt(testTransaction);
 }
 
+async function getPrinterStatus() {
+    if (!PRINTER_ENABLED) {
+        return {
+            name: 'Thermal Printer',
+            connected: false,
+            ready: false,
+            status: 'disabled',
+            message: 'Printer is disabled',
+            details: {}
+        };
+    }
+    
+    const printerInterface = process.env.PRINTER_INTERFACE || 'tcp://192.168.1.100';
+    
+    if (!printer) {
+        return {
+            name: 'Thermal Printer',
+            connected: false,
+            ready: false,
+            status: 'not_initialized',
+            message: 'Printer not initialized',
+            details: {
+                interface: printerInterface
+            }
+        };
+    }
+    
+    try {
+        // Try to get printer status (this is a simple check)
+        // For network printers, we could ping the IP
+        // For USB printers, we check if the printer object exists
+        
+        return {
+            name: 'Thermal Printer',
+            connected: true,
+            ready: true,
+            status: 'ready',
+            message: 'Printer is ready',
+            details: {
+                interface: printerInterface,
+                type: 'EPSON Thermal'
+            }
+        };
+    } catch (error) {
+        return {
+            name: 'Thermal Printer',
+            connected: false,
+            ready: false,
+            status: 'error',
+            message: error.message || 'Printer error',
+            details: {
+                interface: printerInterface,
+                error: error.message
+            }
+        };
+    }
+}
+
 module.exports = {
     initPrinter,
     printReceipt,
-    printTestReceipt
+    printTestReceipt,
+    getPrinterStatus
 };
 

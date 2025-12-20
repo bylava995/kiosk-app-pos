@@ -24,6 +24,10 @@ let server = null;
 function startControlPanel(port = 3000) {
     const app = express();
     
+    // Get host from environment or default to 0.0.0.0 for network access
+    const host = process.env.CONTROL_PANEL_HOST || '0.0.0.0';
+    const actualPort = process.env.CONTROL_PANEL_PORT ? parseInt(process.env.CONTROL_PANEL_PORT) : port;
+    
     app.use(express.json());
     app.use(express.static(path.join(__dirname, 'dashboard')));
     
@@ -103,17 +107,121 @@ function startControlPanel(port = 3000) {
         }
     });
     
+    app.get('/api/devices/status', async (req, res) => {
+        try {
+            const deviceStatuses = {};
+            
+            // Get Cashmatic status
+            try {
+                const { getCashmaticStatus } = require('../payment/cashmatic');
+                deviceStatuses.cashmatic = await getCashmaticStatus();
+            } catch (error) {
+                console.error('Error getting Cashmatic status:', error);
+                deviceStatuses.cashmatic = {
+                    name: 'Cashmatic',
+                    connected: false,
+                    ready: false,
+                    status: 'error',
+                    message: error.message || 'Unable to get status',
+                    details: {}
+                };
+            }
+            
+            // Get Payworld status
+            try {
+                const { getPayworldStatus } = require('../payment/payworld');
+                deviceStatuses.payworld = await getPayworldStatus();
+            } catch (error) {
+                console.error('Error getting Payworld status:', error);
+                deviceStatuses.payworld = {
+                    name: 'Payworld',
+                    connected: false,
+                    ready: false,
+                    status: 'error',
+                    message: error.message || 'Unable to get status',
+                    details: {}
+                };
+            }
+            
+            // Get Printer status
+            try {
+                const { getPrinterStatus } = require('../receipt/printer');
+                deviceStatuses.printer = await getPrinterStatus();
+            } catch (error) {
+                console.error('Error getting Printer status:', error);
+                deviceStatuses.printer = {
+                    name: 'Thermal Printer',
+                    connected: false,
+                    ready: false,
+                    status: 'error',
+                    message: error.message || 'Unable to get status',
+                    details: {}
+                };
+            }
+            
+            // Get Database status
+            try {
+                const { getDatabase } = require('../database/transaction');
+                const db = getDatabase();
+                deviceStatuses.database = {
+                    name: 'Database',
+                    connected: db !== null,
+                    ready: db !== null,
+                    status: db !== null ? 'ready' : 'not_connected',
+                    message: db !== null ? 'Database is connected' : 'Database not connected',
+                    details: {}
+                };
+            } catch (error) {
+                console.error('Error getting Database status:', error);
+                deviceStatuses.database = {
+                    name: 'Database',
+                    connected: false,
+                    ready: false,
+                    status: 'error',
+                    message: error.message || 'Unable to get status',
+                    details: {}
+                };
+            }
+            
+            res.json({ success: true, data: deviceStatuses });
+        } catch (error) {
+            console.error('Error fetching device statuses:', error);
+            res.status(500).json({ success: false, error: error.message });
+        }
+    });
+    
     app.use((err, req, res, next) => {
         console.error('Unhandled error:', err);
         res.status(500).json({ success: false, error: err.message });
     });
     
-    server = app.listen(port, () => {
-        console.log(`Control Panel running at http://localhost:${port}`);
-        console.log(`Access the dashboard at http://localhost:${port}/`);
+    server = app.listen(actualPort, host, () => {
+        const os = require('os');
+        const networkInterfaces = os.networkInterfaces();
+        let localIP = 'localhost';
+        
+        // Find first non-internal IPv4 address
+        for (const interfaceName in networkInterfaces) {
+            const addresses = networkInterfaces[interfaceName];
+            for (const addr of addresses) {
+                // Handle both 'IPv4' (string) and 4 (number) family formats
+                const isIPv4 = addr.family === 'IPv4' || addr.family === 4;
+                if (isIPv4 && !addr.internal) {
+                    localIP = addr.address;
+                    break;
+                }
+            }
+            if (localIP !== 'localhost') break;
+        }
+        
+        console.log(`Control Panel running at http://${host}:${actualPort}`);
+        console.log(`Local access: http://localhost:${actualPort}/`);
+        if (host === '0.0.0.0' && localIP !== 'localhost') {
+            console.log(`Remote access: http://${localIP}:${actualPort}/`);
+        }
     }).on('error', (err) => {
         if (err.code === 'EADDRINUSE') {
-            console.error(`Port ${port} is already in use. Please close the application using that port.`);
+            console.error(`Port ${actualPort} is already in use. Please close the application using that port.`);
         } else if (err.code === 'EACCES') {
             console.error(`Permission denied. Try using a different port or run as administrator.`);
         } else {

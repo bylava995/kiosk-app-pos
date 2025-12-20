@@ -20,7 +20,7 @@ let controlPanelServer;
 const DB_ENABLED = process.env.DB_ENABLED === 'true' || process.env.DB_ENABLED === '1' || process.env.USE_DATABASE === 'true' || process.env.USE_DATABASE === '1';
 
 try {
-    initDatabase(DB_ENABLED);
+    initDatabase(DB_ENABLED, app);  // Pass app instance for path resolution
     // Check if database was actually initialized
     const { getDatabase } = require('./src/database/transaction');
     if (getDatabase()) {
@@ -52,6 +52,28 @@ try {
 } catch (error) {
     console.error('Control panel server failed to start:', error);
     console.error('Error details:', error.stack);
+}
+
+// Initialize payment devices
+try {
+    const { initCashmatic } = require('./src/payment/cashmatic');
+    const { initPayworld } = require('./src/payment/payworld');
+    const { initPrinter } = require('./src/receipt/printer');
+    
+    if (process.env.CASHMATIC_ENABLED === 'true' || process.env.CASHMATIC_ENABLED === '1') {
+        initCashmatic();
+    }
+    
+    if (process.env.PAYWORLD_ENABLED === 'true' || process.env.PAYWORLD_ENABLED === '1') {
+        initPayworld();
+    }
+    
+    if (process.env.PRINTER_ENABLED === 'true' || process.env.PRINTER_ENABLED === '1') {
+        initPrinter();
+    }
+} catch (error) {
+    console.error('Device initialization error:', error);
+    console.log('App will continue but some devices may not work');
 }
 
 function createWindow() {

@@ -11,7 +11,7 @@ try {
 
 let db = null;
 
-function initDatabase(required = false) {
+function initDatabase(required = false, electronApp = null) {
     if (!Database) {
         if (required) {
             throw new Error('better-sqlite3 module not available. Database is required but module is missing. Please install: npm install better-sqlite3');
@@ -22,12 +22,36 @@ function initDatabase(required = false) {
     }
     
     try {
-        const dbPath = path.join(__dirname, '../../data/transactions.db');
+        let dbPath;
+        
+        // Check if Electron app is available and if we're in a packaged app
+        if (electronApp && electronApp.isPackaged) {
+            // Built/packaged app: use directory next to executable
+            const exePath = electronApp.getPath('exe');
+            const exeDir = path.dirname(exePath);
+            
+            // For portable exe, use data folder next to exe
+            // For installed app (in Program Files), use userData instead
+            if (exePath.includes('win-unpacked') || 
+                (exePath.includes('Mosque Kiosk') && !exePath.includes('Program Files'))) {
+                // Portable or unpacked: use data folder next to exe
+                dbPath = path.join(exeDir, 'data', 'transactions.db');
+            } else {
+                // Installed app: use userData (AppData\Roaming\mosque-kiosk)
+                dbPath = path.join(electronApp.getPath('userData'), 'data', 'transactions.db');
+            }
+        } else {
+            // Development mode: use relative path from project root
+            dbPath = path.join(__dirname, '../../data/transactions.db');
+        }
+        
         const dbDir = path.dirname(dbPath);
         
         if (!fs.existsSync(dbDir)) {
             fs.mkdirSync(dbDir, { recursive: true });
         }
+        
+        console.log('Database path:', dbPath); // Debug: shows where DB is created
         
         db = new Database(dbPath);
     } catch (error) {
@@ -39,29 +63,33 @@ function initDatabase(required = false) {
             console.error('Make sure better-sqlite3 is properly installed');
             console.warn('App will continue without database');
             db = null;
+            return null;
         }
     }
     
-    db.exec(`
-        CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            reference TEXT UNIQUE NOT NULL,
-            amount REAL NOT NULL,
-            purpose TEXT NOT NULL,
-            method TEXT NOT NULL,
-            status TEXT NOT NULL,
-            phone_number TEXT,
-            receipt_sent INTEGER DEFAULT 0,
-            timestamp TEXT NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        );
+    if (db) {
+        db.exec(`
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                reference TEXT UNIQUE NOT NULL,
+                amount REAL NOT NULL,
+                purpose TEXT NOT NULL,
+                method TEXT NOT NULL,
+                status TEXT NOT NULL,
+                phone_number TEXT,
+                receipt_sent INTEGER DEFAULT 0,
+                timestamp TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            
+            CREATE INDEX IF NOT EXISTS idx_timestamp ON transactions(timestamp);
+            CREATE INDEX IF NOT EXISTS idx_status ON transactions(status);
+            CREATE INDEX IF NOT EXISTS idx_purpose ON transactions(purpose);
+        `);
         
-        CREATE INDEX IF NOT EXISTS idx_timestamp ON transactions(timestamp);
-        CREATE INDEX IF NOT EXISTS idx_status ON transactions(status);
-        CREATE INDEX IF NOT EXISTS idx_purpose ON transactions(purpose);
-    `);
+        console.log('Database initialized successfully');
+    }
     
-    console.log('Database initialized successfully');
     return db;
 }
 
@@ -128,13 +156,25 @@ function getTransactions(filters = {}) {
     const params = [];
     
     if (filters.startDate) {
+        // If date is in YYYY-MM-DD format, convert to start of day (YYYY-MM-DDTHH:mm:ss.sssZ)
+        let startDate = filters.startDate;
+        if (startDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            // Date only format: add time to start of day
+            startDate = startDate + 'T00:00:00.000Z';
+        }
         query += ' AND timestamp >= ?';
-        params.push(filters.startDate);
+        params.push(startDate);
     }
     
     if (filters.endDate) {
+        // If date is in YYYY-MM-DD format, convert to end of day (YYYY-MM-DDTHH:mm:ss.sssZ)
+        let endDate = filters.endDate;
+        if (endDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            // Date only format: add time to end of day
+            endDate = endDate + 'T23:59:59.999Z';
+        }
         query += ' AND timestamp <= ?';
-        params.push(filters.endDate);
+        params.push(endDate);
     }
     
     if (filters.purpose) {

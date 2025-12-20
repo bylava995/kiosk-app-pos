@@ -36,30 +36,75 @@ async function processPayworldPayment(amount) {
         };
     }
     
+    // Check if credentials are configured
+    if (!PAYWORLD_CONFIG.merchantId || !PAYWORLD_CONFIG.apiKey) {
+        console.warn('[MOCK] Payworld credentials not configured. Running in mock mode.');
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        const reference = `CARD-MOCK-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        return {
+            success: true,
+            reference: reference,
+            amount: amount,
+            method: 'payworld',
+            message: 'Payment processed successfully (mock mode - no credentials)',
+            cardType: 'VISA',
+            last4: '1234'
+        };
+    }
+    
     try {
         console.log(`Processing Payworld payment: $${amount}`);
         
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        // Real API call to Payworld
+        const response = await axios.post(
+            `${PAYWORLD_CONFIG.apiUrl}/api/v1/payment/process`,
+            {
+                merchantId: PAYWORLD_CONFIG.merchantId,
+                terminalId: PAYWORLD_CONFIG.terminalId,
+                amount: parseFloat(amount).toFixed(2),
+                currency: 'USD',
+                transactionType: 'SALE',
+                timestamp: new Date().toISOString()
+            },
+            {
+                headers: {
+                    'Authorization': `Bearer ${PAYWORLD_CONFIG.apiKey}`,
+                    'Content-Type': 'application/json',
+                    'X-Merchant-Id': PAYWORLD_CONFIG.merchantId
+                },
+                timeout: 30000 // 30 second timeout
+            }
+        );
         
-        const success = Math.random() > 0.05;
-        
-        if (success) {
-            const reference = `CARD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        if (response.data && response.data.success) {
             return {
                 success: true,
-                reference: reference,
+                reference: response.data.transactionId || response.data.reference || `CARD-${Date.now()}`,
                 amount: amount,
                 method: 'payworld',
-                message: 'Payment processed successfully',
-                cardType: 'VISA',
-                last4: '1234'
+                message: response.data.message || 'Payment processed successfully',
+                cardType: response.data.cardType || 'UNKNOWN',
+                last4: response.data.last4 || '****',
+                authCode: response.data.authCode
             };
         } else {
-            throw new Error('Payment declined. Please try again.');
+            throw new Error(response.data?.error || response.data?.message || 'Payment failed');
         }
         
     } catch (error) {
         console.error('Payworld payment error:', error);
+        
+        // If it's an axios error, extract more details
+        if (error.response) {
+            const errorMsg = error.response.data?.message || error.response.data?.error || error.message;
+            return {
+                success: false,
+                error: errorMsg,
+                code: error.response.data?.code || 'PAYWORLD_ERROR',
+                statusCode: error.response.status
+            };
+        }
+        
         return {
             success: false,
             error: error.message || 'Payment processing failed',
@@ -69,27 +114,112 @@ async function processPayworldPayment(amount) {
 }
 
 async function cancelPayworldTransaction(transactionId) {
-    try {
-        console.log('Payworld transaction cancelled');
+    if (!PAYWORLD_CONFIG.merchantId || !PAYWORLD_CONFIG.apiKey) {
+        console.log('[MOCK] Payworld transaction cancelled (mock mode)');
         return { success: true };
+    }
+    
+    try {
+        console.log(`Cancelling Payworld transaction: ${transactionId}`);
+        
+        const response = await axios.post(
+            `${PAYWORLD_CONFIG.apiUrl}/api/v1/payment/cancel`,
+            {
+                merchantId: PAYWORLD_CONFIG.merchantId,
+                terminalId: PAYWORLD_CONFIG.terminalId,
+                transactionId: transactionId
+            },
+            {
+                headers: {
+                    'Authorization': `Bearer ${PAYWORLD_CONFIG.apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                timeout: 10000
+            }
+        );
+        
+        return { 
+            success: response.data?.success || true,
+            message: response.data?.message || 'Transaction cancelled'
+        };
     } catch (error) {
         console.error('Cancel transaction error:', error);
-        return { success: false, error: error.message };
+        return { 
+            success: false, 
+            error: error.response?.data?.message || error.message 
+        };
     }
 }
 
 async function getPayworldStatus() {
     try {
-        return {
-            connected: true,
-            ready: true,
-            terminalId: PAYWORLD_CONFIG.terminalId
-        };
+        // If credentials not configured, return mock status
+        if (!PAYWORLD_CONFIG.merchantId || !PAYWORLD_CONFIG.apiKey) {
+            return {
+                name: 'Payworld',
+                connected: false,
+                ready: false,
+                status: 'not_configured',
+                message: 'Payworld credentials not configured',
+                details: {}
+            };
+        }
+        
+        // Try to check terminal status via API
+        try {
+            const response = await axios.get(
+                `${PAYWORLD_CONFIG.apiUrl}/api/v1/terminal/status`,
+                {
+                    headers: {
+                        'Authorization': `Bearer ${PAYWORLD_CONFIG.apiKey}`,
+                        'X-Merchant-Id': PAYWORLD_CONFIG.merchantId
+                    },
+                    params: {
+                        terminalId: PAYWORLD_CONFIG.terminalId
+                    },
+                    timeout: 5000
+                }
+            );
+            
+            const isReady = response.data?.ready || true;
+            
+            return {
+                name: 'Payworld',
+                connected: true,
+                ready: isReady,
+                status: isReady ? 'ready' : 'not_ready',
+                message: isReady ? 'Terminal is ready' : 'Terminal not ready',
+                details: {
+                    terminalId: PAYWORLD_CONFIG.terminalId,
+                    status: response.data?.status || 'online',
+                    apiUrl: PAYWORLD_CONFIG.apiUrl
+                }
+            };
+        } catch (apiError) {
+            // If status check fails, assume device might be offline but configured
+            return {
+                name: 'Payworld',
+                connected: false,
+                ready: false,
+                status: 'error',
+                message: apiError.response?.data?.message || 'Unable to reach terminal',
+                details: {
+                    terminalId: PAYWORLD_CONFIG.terminalId,
+                    apiUrl: PAYWORLD_CONFIG.apiUrl,
+                    error: apiError.message
+                }
+            };
+        }
     } catch (error) {
         return {
+            name: 'Payworld',
             connected: false,
             ready: false,
-            error: error.message
+            status: 'error',
+            message: error.message || 'Unknown error',
+            details: {
+                error: error.message
+            }
         };
     }
 }
